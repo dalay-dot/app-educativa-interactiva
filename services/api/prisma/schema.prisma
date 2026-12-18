@@ -1,0 +1,216 @@
+generator client {
+  provider = "prisma-client"
+  moduleFormat = "cjs"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  GUARDIAN
+  STUDENT
+}
+
+enum LevelCode {
+  INICIAL_1
+  INICIAL_2
+  INICIAL_3
+  EGB_1
+  EGB_2
+  EGB_3
+  EGB_4
+  EGB_5
+  EGB_6
+  EGB_7
+}
+
+enum ReviewStatus {
+  PENDING_REVIEW
+  APPROVED
+}
+
+model Classroom {
+  id        String    @id @default(uuid())
+  level     LevelCode
+  parallel  String    @db.VarChar(2)
+  schoolYear String   @db.VarChar(9)
+  students  User[]
+  createdAt DateTime  @default(now())
+
+  @@unique([level, parallel, schoolYear])
+}
+
+model User {
+  id             String    @id @default(uuid())
+  role           Role
+  username       String    @unique @db.VarChar(40)
+  displayName    String    @db.VarChar(80)
+  passwordHash   String
+  avatar         String    @default("sol") @db.VarChar(24)
+  active         Boolean   @default(true)
+  failedLogins   Int       @default(0)
+  lockedUntil    DateTime?
+  mustChangePassword Boolean @default(false)
+  dailyLimitMinutes  Int?
+  classroomId    String?
+  classroom      Classroom? @relation(fields: [classroomId], references: [id])
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  guardianOf     GuardianLink[] @relation("guardian")
+  guardians      GuardianLink[] @relation("student")
+  refreshTokens  RefreshToken[]
+  attempts       Attempt[]
+  progress       LessonProgress[]
+  stats          StudentStats?
+  badges         StudentBadge[]
+  usageDays      UsageDay[]
+
+  @@index([role])
+  @@index([classroomId])
+}
+
+model GuardianLink {
+  guardianId String
+  studentId  String
+  guardian   User   @relation("guardian", fields: [guardianId], references: [id], onDelete: Cascade)
+  student    User   @relation("student", fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([guardianId, studentId])
+  @@index([studentId])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  family    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([family])
+}
+
+model Area {
+  code      String   @id @db.VarChar(24)
+  name      String
+  color     String   @db.VarChar(9)
+  icon      String   @db.VarChar(32)
+  units     Unit[]
+}
+
+model Unit {
+  id        String    @id
+  level     LevelCode
+  areaCode  String
+  area      Area      @relation(fields: [areaCode], references: [code])
+  order     Int
+  title     String
+  summary   String
+  lessons   Lesson[]
+
+  @@index([level, areaCode, order])
+}
+
+model Lesson {
+  id           String       @id
+  unitId       String
+  unit         Unit         @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  order        Int
+  title        String
+  objective    String
+  review       ReviewStatus @default(PENDING_REVIEW)
+  activities   Activity[]
+  attempts     Attempt[]
+  progress     LessonProgress[]
+
+  @@index([unitId, order])
+}
+
+model Activity {
+  id        String  @id
+  lessonId  String
+  lesson    Lesson  @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  order     Int
+  type      String  @db.VarChar(32)
+  config    Json
+
+  @@index([lessonId, order])
+}
+
+model Attempt {
+  id          String   @id @default(uuid())
+  clientId    String?  @unique
+  studentId   String
+  student     User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  lessonId    String
+  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  correct     Int
+  total       Int
+  stars       Int
+  durationSec Int
+  createdAt   DateTime @default(now())
+
+  @@index([studentId, createdAt])
+  @@index([lessonId])
+}
+
+model LessonProgress {
+  studentId   String
+  lessonId    String
+  student     User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  lesson      Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  bestStars   Int      @default(0)
+  attempts    Int      @default(0)
+  completedAt DateTime?
+  updatedAt   DateTime @updatedAt
+
+  @@id([studentId, lessonId])
+}
+
+model StudentStats {
+  studentId     String   @id
+  student       User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  xp            Int      @default(0)
+  streak        Int      @default(0)
+  bestStreak    Int      @default(0)
+  lastActiveDay String?  @db.VarChar(10)
+  freezes       Int      @default(1)
+}
+
+model StudentBadge {
+  studentId String
+  badge     String   @db.VarChar(32)
+  student   User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  earnedAt  DateTime @default(now())
+
+  @@id([studentId, badge])
+}
+
+model UsageDay {
+  studentId String
+  day       String @db.VarChar(10)
+  seconds   Int    @default(0)
+  student   User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@id([studentId, day])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  actorId   String?
+  action    String   @db.VarChar(48)
+  target    String?
+  ip        String?
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+}

@@ -1,0 +1,106 @@
+# Stack de producción de Wamuna. Se despliega con infra/deploy.sh; los secretos viven en infra/.env.prod (fuera de Git).
+name: wamuna
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: wamuna
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?define DB_PASSWORD}
+      POSTGRES_DB: wamuna
+    volumes:
+      - wamuna-pgdata:/var/lib/postgresql/data
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wamuna -d wamuna"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits: { memory: 768M }
+
+  migrate:
+    image: wamuna-api:${TAG:-latest}
+    command: ["node_modules/.bin/prisma", "migrate", "deploy"]
+    environment:
+      DATABASE_URL: postgresql://wamuna:${DB_PASSWORD}@db:5432/wamuna
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [internal]
+    restart: "no"
+
+  seed:
+    image: wamuna-api:${TAG:-latest}
+    command: ["node", "dist/prisma/seed-content.js"]
+    environment:
+      DATABASE_URL: postgresql://wamuna:${DB_PASSWORD}@db:5432/wamuna
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    networks: [internal]
+    restart: "no"
+
+  api:
+    image: wamuna-api:${TAG:-latest}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DATABASE_URL: postgresql://wamuna:${DB_PASSWORD}@db:5432/wamuna
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?define JWT_ACCESS_SECRET}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      TRUST_PROXY: "2"   # Cloudflare -> Traefik -> API
+    depends_on:
+      db: { condition: service_healthy }
+      seed: { condition: service_completed_successfully }
+    networks: [internal, dokploy-network]
+    deploy:
+      resources:
+        limits: { memory: 512M }
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: dokploy-network
+      traefik.http.routers.wamuna-api.rule: Host(`${API_HOST:-wamunaback.roltov.com}`)
+      traefik.http.routers.wamuna-api.entrypoints: websecure
+      traefik.http.routers.wamuna-api.tls.certresolver: letsencrypt
+      traefik.http.services.wamuna-api.loadbalancer.server.port: "3000"
+      traefik.http.routers.wamuna-api.middlewares: wamuna-sec
+      traefik.http.middlewares.wamuna-sec.headers.stsSeconds: "31536000"
+      traefik.http.middlewares.wamuna-sec.headers.stsIncludeSubdomains: "true"
+      traefik.http.routers.wamuna-http.rule: Host(`${API_HOST:-wamunaback.roltov.com}`)
+      traefik.http.routers.wamuna-http.entrypoints: web
+      traefik.http.routers.wamuna-http.middlewares: wamuna-https
+      traefik.http.middlewares.wamuna-https.redirectscheme.scheme: https
+
+  # Respaldo diario comprimido; la rotación de copias antiguas se documenta en docs/operacion.md.
+  backup:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${DB_PASSWORD}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          sleep 86400
+          pg_dump -h db -U wamuna wamuna | gzip > /backups/wamuna-$$(date +%F).sql.gz
+        done
+    volumes:
+      - wamuna-backups:/backups
+    depends_on:
+      db: { condition: service_healthy }
+    networks: [internal]
+
+networks:
+  internal: {}
+  dokploy-network:
+    external: true
+
+volumes:
+  wamuna-pgdata:
+  wamuna-backups:

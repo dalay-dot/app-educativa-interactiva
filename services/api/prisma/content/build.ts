@@ -2,6 +2,7 @@ import { Activity, Rng, seeded } from './engine';
 import { FACTS, Fact } from './facts';
 import * as G from './generators';
 import * as M from './math';
+import * as H from './generators2';
 import { choose } from './engine';
 
 export const LEVEL_CODES = ['INICIAL_1', 'INICIAL_2', 'INICIAL_3', 'EGB_1', 'EGB_2', 'EGB_3', 'EGB_4', 'EGB_5', 'EGB_6', 'EGB_7'] as const;
@@ -28,8 +29,11 @@ const RECIPES: Record<string, Gen[][]> = {
     [G.initialLetter, G.syllableCount, G.listenPick, G.matchEmojiWord, G.sayWord],
     [G.orderSyllables, G.missingSyllable, G.syllableCount, G.matchEmojiWord, G.initialLetter],
     [G.orderSyllables, G.missingSyllable, G.pluralOf, G.matchEmojiWord, G.syllableCount],
-    [G.pluralOf, G.orderSyllables, G.missingSyllable],
-    [], [], [], [],
+    [G.pluralOf, G.orderSyllables, H.sentenceOrder, H.synonym, H.antonym],
+    [H.accentType, H.synonym, H.antonym, H.sentenceOrder, H.verbConj, G.pluralOf],
+    [H.accentType, H.verbConj, H.synonym, H.antonym, H.sentenceOrder],
+    [H.accentType, H.verbConj, H.synonym, H.antonym, H.sentenceOrder],
+    [H.verbConj, H.accentType, H.synonym, H.antonym, H.sentenceOrder],
   ],
   MATE: [
     [M.countObjects(5), M.moreOrLess, M.pattern, G.traceNumber, G.shapeName],
@@ -49,7 +53,11 @@ const RECIPES: Record<string, Gen[][]> = {
     [G.whoAmI, sortAO, G.matchEmojiWord, sortAF],
     [G.whoAmI, sortAO, G.matchEmojiWord],
     [G.whoAmI, sortAO],
-    [], [], [], [], [],
+    [G.whoAmI, H.statesOf, H.planetOrder, H.animalClass],
+    [H.animalClass, H.planetOrder, H.statesOf, H.organSystem],
+    [H.organSystem, H.animalClass, H.planetOrder, H.statesOf],
+    [H.organSystem, H.animalClass, H.planetOrder, H.statesOf],
+    [H.organSystem, H.animalClass, H.planetOrder, H.statesOf],
   ],
   SOCI: [
     [G.familyMatch, G.jobWhat, G.emotionName],
@@ -57,7 +65,11 @@ const RECIPES: Record<string, Gen[][]> = {
     [G.jobWhat, G.familyMatch, G.emotionName],
     [G.jobWhat, G.familyMatch],
     [G.jobWhat, G.familyMatch],
-    [], [], [], [], [],
+    [H.capitals, H.provinces, G.jobWhat],
+    [H.provinces, H.capitals],
+    [H.capitals, H.provinces],
+    [H.capitals, H.provinces],
+    [H.capitals, H.provinces],
   ],
   ENGL: [
     [G.enListen, G.enSay, G.enMatch],
@@ -65,8 +77,11 @@ const RECIPES: Record<string, Gen[][]> = {
     [G.enListen, G.enMatch, G.enSay, G.enTranslate],
     [G.enListen, G.enMatch, G.enTranslate, G.enSpell],
     [G.enTranslate, G.enSpell, G.enListen],
-    [G.enTranslate, G.enSpell],
-    [], [], [], [],
+    [G.enTranslate, G.enSpell, H.enBe, H.enOpposite],
+    [H.enBe, H.enIrregular, H.enOpposite, G.enTranslate, G.enSpell],
+    [H.enBe, H.enIrregular, H.enOpposite, G.enTranslate],
+    [H.enIrregular, H.enBe, H.enOpposite, G.enTranslate],
+    [H.enIrregular, H.enBe, H.enOpposite, G.enTranslate],
   ],
   ARTE: [
     [G.colorMix, G.shapeName, G.rhythm, G.movementSays, G.emotionName],
@@ -74,7 +89,11 @@ const RECIPES: Record<string, Gen[][]> = {
     [G.colorMix, G.shapeName, G.rhythm, G.movementSays, G.emotionName],
     [G.colorMix, G.rhythm, G.movementSays, G.shapeName],
     [G.colorMix, G.rhythm, G.movementSays],
-    [], [], [], [], [],
+    [H.instrumentFamily, H.warmCold, H.healthySort, G.colorMix, G.rhythm],
+    [H.instrumentFamily, H.warmCold, H.culturalEcuador, H.healthySort],
+    [H.instrumentFamily, H.culturalEcuador, H.healthySort, H.warmCold],
+    [H.culturalEcuador, H.instrumentFamily, H.healthySort, H.warmCold],
+    [H.culturalEcuador, H.instrumentFamily, H.healthySort, H.warmCold],
   ],
 };
 

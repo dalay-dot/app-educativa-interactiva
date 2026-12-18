@@ -2,9 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'api.dart';
 import 'providers.dart';
 
-enum Role { admin, guardian, student }
+enum Role { admin, teacher, guardian, student }
 
-Role roleOf(String v) => switch (v) { 'ADMIN' => Role.admin, 'GUARDIAN' => Role.guardian, _ => Role.student };
+Role roleOf(String v) => switch (v) { 'ADMIN' => Role.admin, 'TEACHER' => Role.teacher, 'GUARDIAN' => Role.guardian, _ => Role.student };
 
 class SessionUser {
   SessionUser({required this.id, required this.role, required this.displayName, required this.avatar, required this.mustChangePassword});
@@ -24,7 +24,7 @@ class SessionUser {
 
   Map<String, dynamic> toJson() => {
         'id': id,
-        'role': role == Role.admin ? 'ADMIN' : role == Role.guardian ? 'GUARDIAN' : 'STUDENT',
+        'role': switch (role) { Role.admin => 'ADMIN', Role.teacher => 'TEACHER', Role.guardian => 'GUARDIAN', Role.student => 'STUDENT' },
         'displayName': displayName,
         'avatar': avatar,
         'mustChangePassword': mustChangePassword,

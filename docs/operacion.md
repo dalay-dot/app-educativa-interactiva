@@ -19,6 +19,20 @@ docker compose --env-file infra/.env.prod -f infra/compose.prod.yml run --rm --n
 
 El currículo se recarga en cada despliegue (idempotente); el progreso de los estudiantes se conserva.
 
+## Datos de demostración
+
+```bash
+# Cargar (docentes, familias, estudiantes con histórico y progreso). Imprime las credenciales en CSV por la salida estándar.
+docker compose --env-file infra/.env.prod -f infra/compose.prod.yml run --rm --no-deps -e DEMO_RESET=1 \
+  -e DATABASE_URL=postgresql://wamuna:<DB_PASSWORD>@db:5432/wamuna api node dist/scripts/seed-demo.js > credenciales-demo.csv
+
+# Retirar toda la demostración (solo usuarios marcados como demo y lo que quede vacío)
+docker compose --env-file infra/.env.prod -f infra/compose.prod.yml run --rm --no-deps \
+  -e DATABASE_URL=postgresql://wamuna:<DB_PASSWORD>@db:5432/wamuna api node dist/scripts/purge-demo.js
+```
+
+Las credenciales no se guardan en claro en ninguna parte; el CSV generado debe custodiarse y borrarse después de la demostración.
+
 ## Actualizar
 ```bash
 git pull && ./infra/deploy.sh      # compila la imagen, ejecuta migraciones y reinicia el API

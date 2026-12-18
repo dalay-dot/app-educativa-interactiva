@@ -6,7 +6,7 @@ import { Actor } from '../common/auth.types';
 import { generatePassword, hashPassword } from '../common/passwords';
 import { CreateUserDto, ListUsersDto, UpdateUserDto } from './users.dto';
 
-const PUBLIC_FIELDS = { id: true, role: true, username: true, displayName: true, avatar: true, active: true, classroomId: true, createdAt: true } as const;
+const PUBLIC_FIELDS = { id: true, role: true, username: true, displayName: true, avatar: true, active: true, documentId: true, email: true, phone: true, isDemo: true, classroomId: true, classroom: { select: { level: true, parallel: true } }, createdAt: true } as const;
 
 @Injectable()
 export class UsersService {
@@ -22,7 +22,10 @@ export class UsersService {
           username: dto.username,
           displayName: dto.displayName,
           avatar: dto.avatar,
+          documentId: dto.documentId, email: dto.email, phone: dto.phone, isDemo: dto.isDemo,
+          birthDate: dto.birthDate ? new Date(dto.birthDate) : undefined,
           classroomId: dto.role === 'STUDENT' ? dto.classroomId : undefined,
+          enrollments: dto.role === 'STUDENT' && dto.classroomId ? { create: { classroomId: dto.classroomId, schoolYearId: (await this.prisma.classroom.findUniqueOrThrow({ where: { id: dto.classroomId } })).schoolYearId } } : undefined,
           passwordHash: await hashPassword(initialPassword),
           mustChangePassword: dto.role !== 'STUDENT',
           stats: dto.role === 'STUDENT' ? { create: {} } : undefined,
@@ -43,9 +46,13 @@ export class UsersService {
   async list(q: ListUsersDto) {
     const page = q.page ?? 1;
     const pageSize = q.pageSize ?? 25;
-    const where: Prisma.UserWhereInput = q.role ? { role: q.role } : {};
+    const where: Prisma.UserWhereInput = {
+      ...(q.role ? { role: q.role } : {}),
+      ...(q.classroomId ? { classroomId: q.classroomId } : {}),
+      ...(q.q ? { OR: [{ displayName: { contains: q.q, mode: 'insensitive' } }, { username: { contains: q.q, mode: 'insensitive' } }] } : {}),
+    };
     const [items, total] = await this.prisma.$transaction([
-      this.prisma.user.findMany({ where, select: PUBLIC_FIELDS, orderBy: { createdAt: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
+      this.prisma.user.findMany({ where, select: PUBLIC_FIELDS, orderBy: [{ role: 'asc' }, { displayName: 'asc' }], skip: (page - 1) * pageSize, take: pageSize }),
       this.prisma.user.count({ where }),
     ]);
     return { items, total, page, pageSize };
@@ -53,7 +60,6 @@ export class UsersService {
 
   async update(actor: Actor, id: string, dto: UpdateUserDto) {
     if (actor.id === id && dto.active === false) throw new BadRequestException('No puedes desactivar tu propia cuenta');
-    if (dto.classroomId) await this.assertClassroom(dto.classroomId);
     const user = await this.prisma.user.update({ where: { id }, data: dto, select: PUBLIC_FIELDS }).catch(() => {
       throw new NotFoundException();
     });

@@ -10,8 +10,34 @@ datasource db {
 
 enum Role {
   ADMIN
+  TEACHER
   GUARDIAN
   STUDENT
+}
+
+enum YearStatus {
+  PLANNED
+  ACTIVE
+  CLOSED
+}
+
+enum EnrollmentStatus {
+  ACTIVE
+  PROMOTED
+  REPEATED
+  GRADUATED
+  WITHDRAWN
+  TRANSFERRED
+}
+
+enum TeacherRole {
+  TUTOR
+  SUBJECT
+}
+
+enum Shift {
+  MATUTINA
+  VESPERTINA
 }
 
 enum LevelCode {
@@ -32,15 +58,75 @@ enum ReviewStatus {
   APPROVED
 }
 
-model Classroom {
-  id        String    @id @default(uuid())
-  level     LevelCode
-  parallel  String    @db.VarChar(2)
-  schoolYear String   @db.VarChar(9)
-  students  User[]
-  createdAt DateTime  @default(now())
+model SchoolYear {
+  id         String     @id @default(uuid())
+  name       String     @unique @db.VarChar(20)
+  startsOn   DateTime   @db.Date
+  endsOn     DateTime   @db.Date
+  status     YearStatus @default(PLANNED)
+  isCurrent  Boolean    @default(false)
+  classrooms Classroom[]
+  enrollments Enrollment[]
+  createdAt  DateTime   @default(now())
+}
 
-  @@unique([level, parallel, schoolYear])
+model Classroom {
+  id           String     @id @default(uuid())
+  schoolYearId String
+  schoolYear   SchoolYear @relation(fields: [schoolYearId], references: [id])
+  level        LevelCode
+  parallel     String     @db.VarChar(4)
+  shift        Shift      @default(MATUTINA)
+  capacity     Int?
+  room         String?    @db.VarChar(40)
+  active       Boolean    @default(true)
+  students     User[]
+  enrollments  Enrollment[]
+  teachers     TeacherAssignment[]
+  createdAt    DateTime   @default(now())
+
+  @@unique([schoolYearId, level, parallel])
+  @@index([level])
+}
+
+model Enrollment {
+  id           String           @id @default(uuid())
+  studentId    String
+  student      User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  classroomId  String
+  classroom    Classroom        @relation(fields: [classroomId], references: [id])
+  schoolYearId String
+  schoolYear   SchoolYear       @relation(fields: [schoolYearId], references: [id])
+  status       EnrollmentStatus @default(ACTIVE)
+  startedAt    DateTime         @default(now())
+  endedAt      DateTime?
+  // Instantánea al cerrar el año: conserva el histórico aunque el estudiante cambie de nivel.
+  lessonsCompleted Int?
+  avgStars         Float?
+  accuracy         Float?
+  minutes          Int?
+  note         String?          @db.VarChar(200)
+
+  @@unique([studentId, schoolYearId])
+  @@index([classroomId])
+}
+
+model TeacherAssignment {
+  id          String      @id @default(uuid())
+  teacherId   String
+  teacher     User        @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  classroomId String
+  classroom   Classroom   @relation(fields: [classroomId], references: [id], onDelete: Cascade)
+  role        TeacherRole
+  areaCode    String      @default("") @db.VarChar(24)
+
+  @@unique([teacherId, classroomId, role, areaCode])
+  @@index([classroomId])
+}
+
+model Setting {
+  key   String @id @db.VarChar(40)
+  value Json
 }
 
 model User {
@@ -55,11 +141,18 @@ model User {
   lockedUntil    DateTime?
   mustChangePassword Boolean @default(false)
   dailyLimitMinutes  Int?
+  documentId     String?   @unique @db.VarChar(20)
+  email          String?   @db.VarChar(120)
+  phone          String?   @db.VarChar(20)
+  birthDate      DateTime? @db.Date
+  isDemo         Boolean   @default(false)
   classroomId    String?
   classroom      Classroom? @relation(fields: [classroomId], references: [id])
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
+  enrollments    Enrollment[]
+  teaching       TeacherAssignment[]
   guardianOf     GuardianLink[] @relation("guardian")
   guardians      GuardianLink[] @relation("student")
   refreshTokens  RefreshToken[]

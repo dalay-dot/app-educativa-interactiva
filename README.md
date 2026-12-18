@@ -14,7 +14,8 @@ de la **Unidad Educativa Fiscomisional Monseñor Ángel Barbisotti** (Esmeraldas
 
 | Rol | Qué puede hacer |
 |---|---|
-| **Administrador** | Gestiona usuarios, aulas y vínculos familiares; ve reportes de uso de toda la institución. |
+| **Administrador** | Configura la institución: años lectivos, cursos y paralelos, niveles habilitados, usuarios, docentes y su asignación (tutor o materia), matrículas, promoción de fin de año y vínculos familiares. Ve la analítica de toda la institución. |
+| **Docente** | Puede estar asignado a varios cursos, como tutor y/o por materia. Ve el avance, los aciertos y las alertas de los estudiantes de sus cursos. |
 | **Representante** | Ve únicamente el progreso, el tiempo de uso, los logros y las áreas por reforzar de sus representados; define el límite diario de uso. |
 | **Estudiante** | Aprende en su nivel con lecciones gamificadas (rachas, estrellas, insignias) y voz guiada. No accede a configuraciones ni a datos de otros alumnos. |
 

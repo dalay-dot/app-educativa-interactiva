@@ -8,7 +8,7 @@ import { JwtAuthGuard, RolesGuard } from './common/guards';
 import { ENV, loadEnv } from './config/env';
 import { CurriculumModule } from './curriculum/curriculum.module';
 import { HealthModule } from './health/health.controller';
-import { InstitutionModule } from './institution/institution';
+import { AcademicModule } from './academic/academic.controller';
 import { PrismaModule } from './prisma/prisma.module';
 import { ProgressModule } from './progress/progress.module';
 import { ReportsModule } from './reports/reports.controller';
@@ -36,7 +36,7 @@ class ConfigModule {}
     CommonModule,
     AuthModule,
     UsersModule,
-    InstitutionModule,
+    AcademicModule,
     CurriculumModule,
     ProgressModule,
     ReportsModule,

@@ -16,6 +16,19 @@ export class AccessPolicy {
       });
       if (link) return;
     }
+    if (actor.role === 'TEACHER') {
+      const ok = await this.prisma.teacherAssignment.findFirst({ where: { teacherId: actor.id, classroom: { enrollments: { some: { studentId } } } }, select: { id: true } });
+      if (ok) return;
+    }
+    throw new ForbiddenException();
+  }
+
+  async assertCanViewClassroom(actor: Actor, classroomId: string): Promise<void> {
+    if (actor.role === 'ADMIN') return;
+    if (actor.role === 'TEACHER') {
+      const ok = await this.prisma.teacherAssignment.findFirst({ where: { teacherId: actor.id, classroomId }, select: { id: true } });
+      if (ok) return;
+    }
     throw new ForbiddenException();
   }
 }

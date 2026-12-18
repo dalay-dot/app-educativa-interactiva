@@ -32,7 +32,10 @@ describe('Wamuna API (e2e)', () => {
 
   afterAll(async () => {
     await prisma.user.deleteMany({ where: { username: { endsWith: tag } } });
-    await prisma.classroom.deleteMany({ where: { schoolYear: '2099-2100' } });
+    await prisma.teacherAssignment.deleteMany({ where: { classroom: { schoolYear: { name: { in: ['2099-2100', '2100-2101'] } } } } });
+    await prisma.enrollment.deleteMany({ where: { schoolYear: { name: { in: ['2099-2100', '2100-2101'] } } } });
+    await prisma.classroom.deleteMany({ where: { schoolYear: { name: { in: ['2099-2100', '2100-2101'] } } } });
+    await prisma.schoolYear.deleteMany({ where: { name: { in: ['2099-2100', '2100-2101'] } } });
     await app.close();
   });
 
@@ -42,7 +45,10 @@ describe('Wamuna API (e2e)', () => {
   });
 
   it('el administrador crea aula, estudiante y representante', async () => {
-    const room = await request(app.getHttpServer()).post('/v1/classrooms').set(authed(adminToken)).send({ level: 'EGB_1', parallel: 'A', schoolYear: '2099-2100' }).expect(201);
+    const year = await request(app.getHttpServer()).post('/v1/school-years').set(authed(adminToken)).send({ name: '2099-2100', startsOn: '2099-09-01', endsOn: '2100-06-30' }).expect(201);
+    ids.year = year.body.id;
+    await request(app.getHttpServer()).post('/v1/school-years').set(authed(adminToken)).send({ name: '2099-2100', startsOn: '2099-09-01', endsOn: '2100-06-30' }).expect(409);
+    const room = await request(app.getHttpServer()).post('/v1/classrooms').set(authed(adminToken)).send({ level: 'EGB_1', parallel: 'A', schoolYearId: ids.year }).expect(201);
     ids.room = room.body.id;
 
     const student = await request(app.getHttpServer()).post('/v1/users').set(authed(adminToken)).send({ role: 'STUDENT', username: u('nino'), displayName: 'Niño Prueba', classroomId: ids.room }).expect(201);
@@ -134,5 +140,49 @@ describe('Wamuna API (e2e)', () => {
     await request(app.getHttpServer()).patch(`/v1/users/${ids.guardian}`).set(authed(adminToken)).send({ active: false }).expect(200);
     await request(app.getHttpServer()).post('/v1/auth/refresh').send({ refreshToken: tokens.refreshToken }).expect(401);
     await login(u('madre'), 'Madre-Test-123').expect(401);
+  });
+
+  it('gestiona docentes, aulas por año y analítica por rol', async () => {
+    const api = () => request(app.getHttpServer());
+    const t = await api().post('/v1/users').set(authed(adminToken)).send({ role: 'TEACHER', username: u('docente'), displayName: 'Docente Prueba', password: 'Docente-Test-123' }).expect(201);
+    const t2 = await api().post('/v1/users').set(authed(adminToken)).send({ role: 'TEACHER', username: u('docente2'), displayName: 'Docente Dos', password: 'Docente-Test-123' }).expect(201);
+
+    await api().post('/v1/teacher-assignments').set(authed(adminToken)).send({ teacherId: t.body.id, classroomId: ids.room, role: 'TUTOR' }).expect(201);
+    await api().post('/v1/teacher-assignments').set(authed(adminToken)).send({ teacherId: t.body.id, classroomId: ids.room, role: 'SUBJECT' }).expect(400);
+    await api().post('/v1/teacher-assignments').set(authed(adminToken)).send({ teacherId: t2.body.id, classroomId: ids.room, role: 'SUBJECT', areaCode: 'MATE' }).expect(201);
+    // un solo tutor por aula: el nuevo reemplaza al anterior
+    await api().post('/v1/teacher-assignments').set(authed(adminToken)).send({ teacherId: t2.body.id, classroomId: ids.room, role: 'TUTOR' }).expect(201);
+    const list = await api().get('/v1/classrooms?schoolYearId=' + ids.year).set(authed(adminToken)).expect(200);
+    expect(list.body[0].tutor.id).toBe(t2.body.id);
+
+    const tok = (await login(u('docente'), 'Docente-Test-123').expect(200)).body.accessToken;
+    const tok2 = (await login(u('docente2'), 'Docente-Test-123').expect(200)).body.accessToken;
+    await api().get('/v1/users').set(authed(tok)).expect(403);
+    // docente 1 ya no es tutor ni dicta nada: no ve el aula
+    await api().get('/v1/reports/classrooms/' + ids.room).set(authed(tok)).expect(403);
+    await api().get('/v1/reports/students/' + ids.student).set(authed(tok)).expect(403);
+    const rep = await api().get('/v1/reports/classrooms/' + ids.room).set(authed(tok2)).expect(200);
+    expect(rep.body.students.length).toBe(2);
+    await api().get('/v1/reports/students/' + ids.student).set(authed(tok2)).expect(200);
+
+    const ov = await api().get('/v1/reports/overview').set(authed(adminToken)).expect(200);
+    expect(ov.body.usersByRole.TEACHER).toBeGreaterThanOrEqual(2);
+  });
+
+  it('promueve el año lectivo conservando el histórico', async () => {
+    const api = () => request(app.getHttpServer());
+    const next = await api().post('/v1/school-years').set(authed(adminToken)).send({ name: '2100-2101', startsOn: '2100-09-01', endsOn: '2101-06-30' }).expect(201);
+    const dry = await api().post('/v1/school-years/promote').set(authed(adminToken)).send({ fromYearId: ids.year, toYearId: next.body.id, dryRun: true }).expect(201);
+    expect(dry.body).toMatchObject({ dryRun: true, total: 2, promoted: 2 });
+
+    await api().post('/v1/school-years/promote').set(authed(adminToken)).send({ fromYearId: ids.year, toYearId: next.body.id, repeatStudentIds: [ids.other] }).expect(201);
+    const s = await prisma.user.findUniqueOrThrow({ where: { id: ids.student }, include: { classroom: true } });
+    expect(s.classroom?.level).toBe('EGB_2');
+    const o = await prisma.user.findUniqueOrThrow({ where: { id: ids.other }, include: { classroom: true } });
+    expect(o.classroom?.level).toBe('EGB_1');
+
+    const hist = await api().get('/v1/reports/students/' + ids.student).set(authed(adminToken)).expect(200);
+    expect(hist.body.history.map((h: { status: string }) => h.status).sort()).toEqual(['ACTIVE', 'PROMOTED']);
+    expect(hist.body.student.level).toBe('EGB_2');
   });
 });

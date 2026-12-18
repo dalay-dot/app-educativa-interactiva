@@ -6,7 +6,7 @@ const levelLabels = {
 
 const areaEmoji = {'book': '📖', 'calculator': '🔢', 'leaf': '🌿', 'globe': '🌎', 'chat': '💬', 'palette': '🎨'};
 
-const avatarEmoji = {'sol': '☀️', 'luna': '🌙', 'rio': '🌊', 'estrella': '⭐', 'ballena': '🐳', 'tortuga': '🐢', 'cóndor': '🦅'};
+const avatarEmoji = {'sol': '☀️', 'luna': '🌙', 'rio': '🌊', 'estrella': '⭐', 'ballena': '🐳', 'tortuga': '🐢', 'cóndor': '🦅', 'cohete': '🚀', 'tucan': '🦜', 'jaguar': '🐆'};
 
 const badgeInfo = <String, (String, String)>{
   'first_lesson': ('🌱', 'Primera lección'),
@@ -20,3 +20,9 @@ const badgeInfo = <String, (String, String)>{
 };
 
 String levelLabel(String? code) => levelLabels[code] ?? '';
+
+const areaNames = {'LENG': 'Lenguaje', 'MATE': 'Matemática', 'CIEN': 'Ciencias', 'SOCI': 'Est. Sociales', 'ENGL': 'Inglés', 'ARTE': 'Arte'};
+const roleLabels = {'ADMIN': 'Administrador', 'TEACHER': 'Docente', 'GUARDIAN': 'Representante', 'STUDENT': 'Estudiante'};
+const statusLabels = {'ACTIVE': 'Cursando', 'PROMOTED': 'Aprobó', 'REPEATED': 'Repitió', 'GRADUATED': 'Egresó', 'WITHDRAWN': 'Retirado', 'TRANSFERRED': 'Trasladado'};
+const shiftLabels = {'MATUTINA': 'Matutina', 'VESPERTINA': 'Vespertina'};
+String levelShort(String? code) => code == null ? '' : code.startsWith('EGB_') ? '${code.substring(4)}.º' : levelLabel(code);

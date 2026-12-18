@@ -7,8 +7,9 @@ import 'features/auth/change_password_page.dart';
 import 'features/auth/login_page.dart';
 import 'features/guardian/guardian_home.dart';
 import 'features/student/home_page.dart';
+import 'features/teacher/teacher_home.dart';
 
-String _home(Role r) => switch (r) { Role.student => '/student', Role.guardian => '/guardian', Role.admin => '/admin' };
+String _home(Role r) => switch (r) { Role.student => '/student', Role.guardian => '/guardian', Role.admin => '/admin', Role.teacher => '/teacher' };
 
 /// Redirección centralizada: la ruta depende de la sesión y del rol, nunca de la pantalla.
 final routerProvider = Provider<GoRouter>((ref) {
@@ -39,6 +40,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/student', builder: (_, __) => const StudentHome()),
       GoRoute(path: '/guardian', builder: (_, __) => const GuardianHome()),
       GoRoute(path: '/admin', builder: (_, __) => const AdminHome()),
+      GoRoute(path: '/teacher', builder: (_, __) => const TeacherHome()),
     ],
   );
 });
